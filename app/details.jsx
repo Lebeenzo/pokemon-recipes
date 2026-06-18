@@ -19,12 +19,15 @@ import { COLORS, SPACING, RADIUS } from '../constants/theme';
 import { useMusic } from './_layout';
 
 export default function DetailsScreen() {
-  const { id } = useLocalSearchParams();
+  const { id, pokemonId: paramPokemonId } = useLocalSearchParams();
   const router = useRouter();
   const { width } = useWindowDimensions();
   const { playing, toggle, ready } = useMusic();
   const [imageError, setImageError] = useState(false);
   const [activeTab, setActiveTab] = useState('ingredientes');
+
+  // Reseta o erro de imagem sempre que mudar de receita
+  React.useEffect(() => { setImageError(false); }, [id]);
 
   const recipes = loadRecipes();
   const recipe = recipes.find(r => r.id === id);
@@ -47,6 +50,10 @@ export default function DetailsScreen() {
   const rarityInfo = RARITIES[recipe.rarity] || RARITIES.COMUM;
   const isWide = width >= 768;
 
+  // Garante que o pokemonId seja válido — tenta da receita, depois do param, depois default (Pikachu=25)
+  const resolvedPokemonId = recipe.pokemonId || Number(paramPokemonId) || 25;
+  const artworkUrl = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${resolvedPokemonId}.png`;
+
   return (
     <View style={styles.container}>
       <Navbar title={recipe.name} playing={playing} onToggleMusic={toggle} musicReady={ready} />
@@ -66,15 +73,22 @@ export default function DetailsScreen() {
             {/* Image section */}
             <View style={[styles.imageSection, isWide && styles.imageSectionWide]}>
               <View style={[styles.imageBg, { borderColor: rarityInfo.color + '55' }]}>
-                {!imageError ? (
+                {imageError ? (
+                  <Text style={{ fontSize: 80 }}>🎮</Text>
+                ) : Platform.OS === 'web' ? (
+                  <img
+                    src={artworkUrl}
+                    alt={recipe.pokemon}
+                    style={{ width: 180, height: 180, objectFit: 'contain' }}
+                    onError={() => setImageError(true)}
+                  />
+                ) : (
                   <Image
-                    source={{ uri: recipe.image }}
+                    source={{ uri: artworkUrl }}
                     style={styles.image}
                     resizeMode="contain"
                     onError={() => setImageError(true)}
                   />
-                ) : (
-                  <Text style={{ fontSize: 80 }}>🎮</Text>
                 )}
               </View>
               <View style={[styles.typeChip, { backgroundColor: rarityInfo.color + '33', borderColor: rarityInfo.color }]}>

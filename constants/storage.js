@@ -1,28 +1,38 @@
 import { Platform } from 'react-native';
 import { INITIAL_RECIPES } from '../constants/recipes';
 
-// Simple in-memory + localStorage storage for cross-platform
+// Memória sempre ativa — fonte de verdade durante a sessão
 let memoryStore = null;
 
 const STORAGE_KEY = 'pokemon_recipes_data';
 
 export const loadRecipes = () => {
+  // 1. Memória tem prioridade (mais recente)
+  if (memoryStore !== null) return memoryStore;
+
+  // 2. Tenta localStorage (web)
   try {
     if (Platform.OS === 'web' && typeof window !== 'undefined' && window.localStorage) {
       const data = window.localStorage.getItem(STORAGE_KEY);
-      if (data) return JSON.parse(data);
+      if (data) {
+        memoryStore = JSON.parse(data);
+        return memoryStore;
+      }
     }
   } catch (e) {}
-  return [...INITIAL_RECIPES];
+
+  // 3. Fallback: receitas iniciais
+  memoryStore = [...INITIAL_RECIPES];
+  return memoryStore;
 };
 
 export const saveRecipes = (recipes) => {
+  memoryStore = recipes;
   try {
     if (Platform.OS === 'web' && typeof window !== 'undefined' && window.localStorage) {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(recipes));
     }
   } catch (e) {}
-  memoryStore = recipes;
 };
 
 export const generateId = () => {

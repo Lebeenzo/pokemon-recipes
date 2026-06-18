@@ -41,6 +41,12 @@ export default function HomeScreen() {
     setModalVisible(false);
   }, [recipes]);
 
+  const handleDeleteRecipe = useCallback((id) => {
+    const updated = recipes.filter(r => r.id !== id);
+    setRecipes(updated);
+    saveRecipes(updated);
+  }, [recipes]);
+
   const filters = [FILTER_ALL, ...RARITY_ORDER];
 
   return (
@@ -153,7 +159,7 @@ export default function HomeScreen() {
                 key={recipe.id}
                 style={isWide ? { width: `${100 / numColumns}%`, padding: SPACING.sm } : null}
               >
-                <RecipeCard recipe={recipe} />
+                <RecipeCard recipe={recipe} onDelete={handleDeleteRecipe} />
               </View>
             ))}
           </View>

@@ -3,13 +3,37 @@ import { Platform } from 'react-native';
 
 // ─────────────────────────────────────────────
 //  Web: usa a API nativa de Audio do browser
+//  O src é resolvido pelo Metro como asset URL
 // ─────────────────────────────────────────────
-function useWebAudio(src) {
+function useWebAudio(assetModule) {
   const audioRef = useRef(null);
   const [playing, setPlaying] = useState(false);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
+    let src;
+    try {
+      // Em dev/prod o Metro expõe o asset como URL via require()
+      src = assetModule;
+      if (typeof src === 'number') {
+        // require() retorna um número (asset id) no RN — resolve via Asset
+        const { Asset } = require('expo-asset');
+        const asset = Asset.fromModule(assetModule);
+        asset.downloadAsync().then(() => {
+          if (!asset.localUri && !asset.uri) return;
+          const url = asset.localUri || asset.uri;
+          const audio = new window.Audio(url);
+          audio.loop = true;
+          audio.volume = 0.35;
+          audio.addEventListener('canplaythrough', () => setReady(true));
+          audioRef.current = audio;
+        });
+        return () => { audioRef.current?.pause(); };
+      }
+    } catch {}
+
+    // Fallback: src é string direta
+    if (!src || typeof src !== 'string') return;
     const audio = new window.Audio(src);
     audio.loop = true;
     audio.volume = 0.35;
@@ -17,10 +41,10 @@ function useWebAudio(src) {
     audioRef.current = audio;
 
     return () => {
-      audio.pause();
-      audio.src = '';
+      audioRef.current?.pause();
+      if (audioRef.current) audioRef.current.src = '';
     };
-  }, [src]);
+  }, []);
 
   const toggle = useCallback(() => {
     const audio = audioRef.current;
@@ -33,15 +57,11 @@ function useWebAudio(src) {
     }
   }, []);
 
-  // Tenta autoplay ao carregar (navegadores modernos bloqueiam sem interação,
-  // mas tentamos assim mesmo — se falhar, o usuário clica no botão da Navbar)
   useEffect(() => {
     if (!ready || !audioRef.current) return;
     audioRef.current.play()
       .then(() => setPlaying(true))
-      .catch(() => {
-        // Bloqueado pelo browser — aguarda interação do usuário
-      });
+      .catch(() => {});
   }, [ready]);
 
   return { playing, toggle, ready };
@@ -50,70 +70,43 @@ function useWebAudio(src) {
 // ─────────────────────────────────────────────
 //  Mobile: usa expo-av
 // ─────────────────────────────────────────────
-function useMobileAudio(src) {
+function useMobileAudio() {
   const soundRef = useRef(null);
   const [playing, setPlaying] = useState(false);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     let mounted = true;
-
     async function load() {
       try {
+        let asset;
+        try { asset = require('../assets/bgm.mp3'); } catch { return; }
         const { Audio } = await import('expo-av');
-        await Audio.setAudioModeAsync({
-          playsInSilentModeIOS: true,
-          staysActiveInBackground: true,
-        });
-        const { sound } = await Audio.Sound.createAsync(src, {
-          isLooping: true,
-          volume: 0.35,
-          shouldPlay: true,
-        });
-        if (mounted) {
-          soundRef.current = sound;
-          setReady(true);
-          setPlaying(true);
-        }
-      } catch (e) {
-        console.warn('Erro ao carregar áudio:', e);
-      }
+        await Audio.setAudioModeAsync({ playsInSilentModeIOS: true, staysActiveInBackground: true });
+        const { sound } = await Audio.Sound.createAsync(asset, { isLooping: true, volume: 0.35, shouldPlay: true });
+        if (mounted) { soundRef.current = sound; setReady(true); setPlaying(true); }
+      } catch {}
     }
-
     load();
-
-    return () => {
-      mounted = false;
-      if (soundRef.current) {
-        soundRef.current.unloadAsync();
-      }
-    };
+    return () => { mounted = false; soundRef.current?.unloadAsync(); };
   }, []);
 
   const toggle = useCallback(async () => {
     const sound = soundRef.current;
     if (!sound) return;
     const status = await sound.getStatusAsync();
-    if (status.isPlaying) {
-      await sound.pauseAsync();
-      setPlaying(false);
-    } else {
-      await sound.playAsync();
-      setPlaying(true);
-    }
+    if (status.isPlaying) { await sound.pauseAsync(); setPlaying(false); }
+    else { await sound.playAsync(); setPlaying(true); }
   }, []);
 
   return { playing, toggle, ready };
 }
 
-// ─────────────────────────────────────────────
-//  Export unificado — escolhe o hook certo
-// ─────────────────────────────────────────────
-export function useBackgroundMusic(src) {
+export function useBackgroundMusic(assetModule) {
   if (Platform.OS === 'web') {
     // eslint-disable-next-line react-hooks/rules-of-hooks
-    return useWebAudio(src);
+    return useWebAudio(assetModule);
   }
   // eslint-disable-next-line react-hooks/rules-of-hooks
-  return useMobileAudio(src);
+  return useMobileAudio();
 }

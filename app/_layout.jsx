@@ -1,22 +1,25 @@
-import React, { createContext, useContext } from 'react';
+import React, { createContext, useContext, useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View, StyleSheet, Platform } from 'react-native';
 import { COLORS } from '../constants/theme';
 import { useBackgroundMusic } from '../constants/useBackgroundMusic';
 
-// Contexto global de música — qualquer tela pode ler { playing, toggle, ready }
 export const MusicContext = createContext({ playing: false, toggle: () => {}, ready: false });
 export const useMusic = () => useContext(MusicContext);
 
-// Fonte do áudio: coloque seu arquivo em assets/bgm.mp3
-// Na web usamos a URL relativa; no mobile usamos require()
-const AUDIO_SRC = Platform.OS === 'web'
-  ? '/assets/bgm.mp3'
-  : require('../assets/bgm.mp3');
+let AUDIO_ASSET = null;
+try { AUDIO_ASSET = require('../assets/bgm.mp3'); } catch {}
 
 export default function RootLayout() {
-  const music = useBackgroundMusic(AUDIO_SRC);
+  const music = useBackgroundMusic(AUDIO_ASSET);
+
+  // Força o título da aba do navegador — funciona em dev e produção
+  useEffect(() => {
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      document.title = 'Receitas Pokémon';
+    }
+  }, []);
 
   return (
     <MusicContext.Provider value={music}>
@@ -35,8 +38,5 @@ export default function RootLayout() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.bg,
-  },
+  container: { flex: 1, backgroundColor: COLORS.bg },
 });
