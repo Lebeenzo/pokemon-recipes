@@ -12,6 +12,8 @@ import { useRouter } from 'expo-router';
 import { RARITIES } from '../constants/recipes';
 import RarityBadge from './RarityBadge';
 import { COLORS, SPACING, RADIUS } from '../constants/theme';
+import { useFavorites } from '../context/FavoritesContext';
+import { shareRecipe } from '../constants/shareRecipe';
 
 // Sprite animado do Pokémon (diferente da artwork oficial usada nos detalhes)
 const getSpriteUrl = (pokemonId) =>
@@ -20,12 +22,56 @@ const getSpriteUrl = (pokemonId) =>
 const getSpriteFallbackUrl = (pokemonId) =>
   `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${pokemonId}.png`;
 
+// Ícone de coração SVG para web
+function HeartIcon({ filled, color }) {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill={filled ? color : 'none'}
+      stroke={color}
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+    </svg>
+  );
+}
+
+// Ícone de compartilhar SVG para web
+function ShareIcon({ color }) {
+  return (
+    <svg
+      width="15"
+      height="15"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={color}
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="18" cy="5" r="3" />
+      <circle cx="6" cy="12" r="3" />
+      <circle cx="18" cy="19" r="3" />
+      <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+      <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+    </svg>
+  );
+}
+
 export default function RecipeCard({ recipe, onDelete }) {
   const router = useRouter();
   const [imageError, setImageError] = useState(false);
   const [gifError, setGifError] = useState(false);
   const [confirmVisible, setConfirmVisible] = useState(false);
+  const { isFavorite, toggleFavorite } = useFavorites();
+
   const rarityInfo = RARITIES[recipe.rarity] || RARITIES.COMUM;
+  const favorited = isFavorite(recipe.id);
+  const HEART_COLOR = '#e91e63';
 
   const handlePress = () => {
     router.push({
@@ -37,6 +83,11 @@ export default function RecipeCard({ recipe, onDelete }) {
   const handleDeleteConfirm = () => {
     setConfirmVisible(false);
     onDelete?.(recipe.id);
+  };
+
+  const handleShare = (e) => {
+    e?.stopPropagation?.();
+    shareRecipe(recipe);
   };
 
   return (
@@ -72,92 +123,127 @@ export default function RecipeCard({ recipe, onDelete }) {
       </Modal>
 
       <View style={[styles.card, { borderColor: rarityInfo.color + '55' }]}>
-      {/* Glow top border by rarity */}
-      <View style={[styles.rarityBar, { backgroundColor: rarityInfo.color }]} />
+        {/* Glow top border by rarity */}
+        <View style={[styles.rarityBar, { backgroundColor: rarityInfo.color }]} />
 
-      {/* Pokemon Image — sprite animado (GIF gen-5) */}
-      <View style={styles.imageContainer}>
-        {Platform.OS === 'web' ? (
-          <img
-            src={!gifError ? getSpriteUrl(recipe.pokemonId) : getSpriteFallbackUrl(recipe.pokemonId)}
-            alt={recipe.pokemon}
-            style={{ width: 96, height: 96, objectFit: 'contain', imageRendering: 'pixelated' }}
-            onError={() => {
-              if (!gifError) setGifError(true);
-              else setImageError(true);
-            }}
-          />
-        ) : !imageError ? (
-          <Image
-            source={{ uri: !gifError
-              ? getSpriteUrl(recipe.pokemonId)
-              : getSpriteFallbackUrl(recipe.pokemonId)
-            }}
-            style={gifError ? styles.imageFallbackSprite : styles.image}
-            resizeMode="contain"
-            onError={() => {
-              if (!gifError) setGifError(true);
-              else setImageError(true);
-            }}
-          />
-        ) : (
-          <View style={styles.imageFallback}>
-            <Text style={styles.imageFallbackText}>🎮</Text>
+        {/* Pokemon Image */}
+        <View style={styles.imageContainer}>
+          {Platform.OS === 'web' ? (
+            <img
+              src={!gifError ? getSpriteUrl(recipe.pokemonId) : getSpriteFallbackUrl(recipe.pokemonId)}
+              alt={recipe.pokemon}
+              style={{ width: 96, height: 96, objectFit: 'contain', imageRendering: 'pixelated' }}
+              onError={() => {
+                if (!gifError) setGifError(true);
+                else setImageError(true);
+              }}
+            />
+          ) : !imageError ? (
+            <Image
+              source={{ uri: !gifError
+                ? getSpriteUrl(recipe.pokemonId)
+                : getSpriteFallbackUrl(recipe.pokemonId)
+              }}
+              style={gifError ? styles.imageFallbackSprite : styles.image}
+              resizeMode="contain"
+              onError={() => {
+                if (!gifError) setGifError(true);
+                else setImageError(true);
+              }}
+            />
+          ) : (
+            <View style={styles.imageFallback}>
+              <Text style={styles.imageFallbackText}>🎮</Text>
+            </View>
+          )}
+
+          <View style={[styles.typeTag, { backgroundColor: rarityInfo.color + '33' }]}>
+            <Text style={[styles.typeText, { color: rarityInfo.color }]}>{recipe.type}</Text>
           </View>
-        )}
-        <View style={[styles.typeTag, { backgroundColor: rarityInfo.color + '33' }]}>
-          <Text style={[styles.typeText, { color: rarityInfo.color }]}>{recipe.type}</Text>
-        </View>
 
-        {/* Botão excluir */}
-        {onDelete && (
+          {/* Botão favorito ❤️ */}
           <TouchableOpacity
-            style={styles.deleteIconBtn}
-            onPress={() => setConfirmVisible(true)}
+            style={[
+              styles.favoriteBtn,
+              favorited && styles.favoriteBtnActive,
+            ]}
+            onPress={() => toggleFavorite(recipe)}
             activeOpacity={0.8}
-            accessibilityLabel="Excluir receita"
+            accessibilityLabel={favorited ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}
           >
             {Platform.OS === 'web' ? (
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ff6b6b" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="3 6 5 6 21 6"/>
-                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
-                <path d="M10 11v6M14 11v6"/>
-                <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
-              </svg>
+              <HeartIcon filled={favorited} color={favorited ? HEART_COLOR : '#ffffff'} />
             ) : (
-              <Text style={styles.deleteIconText}>✕</Text>
+              <Text style={[styles.heartText, favorited && { color: HEART_COLOR }]}>
+                {favorited ? '❤️' : '🤍'}
+              </Text>
             )}
           </TouchableOpacity>
-        )}
-      </View>
 
-      {/* Content */}
-      <View style={styles.content}>
-        <Text style={styles.pokemonName}>{recipe.pokemon}</Text>
-        <Text style={styles.recipeName} numberOfLines={2}>{recipe.name}</Text>
+          {/* Botões compartilhar / excluir — canto superior direito */}
+          <View style={styles.topRightActions}>
+            <TouchableOpacity
+              style={styles.actionIconBtn}
+              onPress={handleShare}
+              activeOpacity={0.8}
+              accessibilityLabel="Compartilhar receita"
+            >
+              {Platform.OS === 'web' ? (
+                <ShareIcon color="#ffffff" />
+              ) : (
+                <Text style={styles.shareIconText}>📤</Text>
+              )}
+            </TouchableOpacity>
 
-        <Text style={styles.description} numberOfLines={2}>
-          {recipe.description}
-        </Text>
-
-        <View style={styles.meta}>
-          <Text style={styles.metaItem}>⏱ {recipe.cookTime}</Text>
-          <Text style={styles.metaItem}>🍽 {recipe.servings} porções</Text>
+            {onDelete && (
+              <TouchableOpacity
+                style={[styles.actionIconBtn, styles.deleteIconBtn]}
+                onPress={() => setConfirmVisible(true)}
+                activeOpacity={0.8}
+                accessibilityLabel="Excluir receita"
+              >
+                {Platform.OS === 'web' ? (
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ff6b6b" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="3 6 5 6 21 6"/>
+                    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+                    <path d="M10 11v6M14 11v6"/>
+                    <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+                  </svg>
+                ) : (
+                  <Text style={styles.deleteIconText}>✕</Text>
+                )}
+              </TouchableOpacity>
+            )}
+          </View>
         </View>
 
-        <RarityBadge rarity={recipe.rarity} />
+        {/* Content */}
+        <View style={styles.content}>
+          <Text style={styles.pokemonName}>{recipe.pokemon}</Text>
+          <Text style={styles.recipeName} numberOfLines={2}>{recipe.name}</Text>
 
-        <TouchableOpacity
-          style={[styles.button, { borderColor: rarityInfo.color }]}
-          onPress={handlePress}
-          activeOpacity={0.8}
-        >
-          <Text style={[styles.buttonText, { color: rarityInfo.color }]}>
-            Ver Receita ▶
+          <Text style={styles.description} numberOfLines={2}>
+            {recipe.description}
           </Text>
-        </TouchableOpacity>
+
+          <View style={styles.meta}>
+            <Text style={styles.metaItem}>⏱ {recipe.cookTime}</Text>
+            <Text style={styles.metaItem}>🍽 {recipe.servings} porções</Text>
+          </View>
+
+          <RarityBadge rarity={recipe.rarity} />
+
+          <TouchableOpacity
+            style={[styles.button, { borderColor: rarityInfo.color }]}
+            onPress={handlePress}
+            activeOpacity={0.8}
+          >
+            <Text style={[styles.buttonText, { color: rarityInfo.color }]}>
+              Ver Receita ▶
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
-    </View>
     </>
   );
 }
@@ -224,6 +310,55 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
   },
+  // Botão favorito — canto superior esquerdo
+  favoriteBtn: {
+    position: 'absolute',
+    top: SPACING.sm,
+    left: SPACING.sm,
+    width: 32,
+    height: 32,
+    borderRadius: RADIUS.full,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.15)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  favoriteBtnActive: {
+    backgroundColor: 'rgba(233,30,99,0.18)',
+    borderColor: '#e91e6388',
+  },
+  heartText: {
+    fontSize: 15,
+    color: '#ffffff',
+  },
+  // Botões compartilhar/excluir — canto superior direito, lado a lado
+  topRightActions: {
+    position: 'absolute',
+    top: SPACING.sm,
+    right: SPACING.sm,
+    flexDirection: 'row',
+    gap: SPACING.xs,
+  },
+  actionIconBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: RADIUS.full,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.15)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shareIconText: {
+    fontSize: 13,
+  },
+  deleteIconBtn: {
+    borderColor: '#ff4d4d55',
+  },
+  deleteIconText: {
+    fontSize: 15,
+  },
   content: {
     padding: SPACING.md,
     gap: SPACING.sm,
@@ -267,24 +402,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: 1,
   },
-  // Botão lixeira sobre a imagem
-  deleteIconBtn: {
-    position: 'absolute',
-    top: SPACING.sm,
-    right: SPACING.sm,
-    width: 32,
-    height: 32,
-    borderRadius: RADIUS.full,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    borderWidth: 1,
-    borderColor: '#ff4d4d55',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  deleteIconText: {
-    fontSize: 15,
-  },
-  // Overlay do modal de confirmação
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.75)',

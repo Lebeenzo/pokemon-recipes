@@ -21,6 +21,7 @@ export default function Footer() {
 const styles = StyleSheet.create({
   container: {
     backgroundColor: COLORS.bgCard,
+    marginTop: 'auto',
   },
   divider: {
     height: 2,

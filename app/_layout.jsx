@@ -4,6 +4,8 @@ import { StatusBar } from 'expo-status-bar';
 import { View, StyleSheet, Platform } from 'react-native';
 import { COLORS } from '../constants/theme';
 import { useBackgroundMusic } from '../constants/useBackgroundMusic';
+import { FavoritesProvider } from '../context/FavoritesContext';
+import { UserProvider } from '../context/UserContext';
 
 export const MusicContext = createContext({ playing: false, toggle: () => {}, ready: false });
 export const useMusic = () => useContext(MusicContext);
@@ -14,7 +16,6 @@ try { AUDIO_ASSET = require('../assets/bgm.mp3'); } catch {}
 export default function RootLayout() {
   const music = useBackgroundMusic(AUDIO_ASSET);
 
-  // Força o título da aba do navegador — funciona em dev e produção
   useEffect(() => {
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
       document.title = 'Receitas Pokémon';
@@ -23,16 +24,20 @@ export default function RootLayout() {
 
   return (
     <MusicContext.Provider value={music}>
-      <View style={styles.container}>
-        <StatusBar style="light" />
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: COLORS.bg },
-            animation: 'slide_from_right',
-          }}
-        />
-      </View>
+      <FavoritesProvider>
+        <UserProvider>
+          <View style={styles.container}>
+            <StatusBar style="light" />
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: COLORS.bg },
+                animation: 'slide_from_right',
+              }}
+            />
+          </View>
+        </UserProvider>
+      </FavoritesProvider>
     </MusicContext.Provider>
   );
 }

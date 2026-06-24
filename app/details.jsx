@@ -16,6 +16,7 @@ import RarityBadge from '../components/RarityBadge';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import { COLORS, SPACING, RADIUS } from '../constants/theme';
+import { shareRecipe } from '../constants/shareRecipe';
 import { useMusic } from './_layout';
 
 export default function DetailsScreen() {
@@ -31,6 +32,10 @@ export default function DetailsScreen() {
 
   const recipes = loadRecipes();
   const recipe = recipes.find(r => r.id === id);
+
+  const handleShare = () => {
+    if (recipe) shareRecipe(recipe, { full: true });
+  };
 
   if (!recipe) {
     return (
@@ -103,7 +108,20 @@ export default function DetailsScreen() {
               </Text>
               <Text style={styles.recipeName}>{recipe.name}</Text>
 
-              <RarityBadge rarity={recipe.rarity} />
+              <View style={styles.badgeRow}>
+                <RarityBadge rarity={recipe.rarity} />
+
+                <TouchableOpacity
+                  style={[styles.shareBtn, { borderColor: rarityInfo.color }]}
+                  onPress={handleShare}
+                  activeOpacity={0.8}
+                  accessibilityLabel="Compartilhar receita"
+                >
+                  <Text style={[styles.shareBtnText, { color: rarityInfo.color }]}>
+                    📤 Compartilhar
+                  </Text>
+                </TouchableOpacity>
+              </View>
 
               <Text style={styles.description}>{recipe.description}</Text>
 
@@ -304,6 +322,23 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: COLORS.textSecondary,
     lineHeight: 22,
+  },
+  badgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    flexWrap: 'wrap',
+  },
+  shareBtn: {
+    borderWidth: 1.5,
+    borderRadius: RADIUS.full,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.xs,
+  },
+  shareBtnText: {
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 0.3,
   },
   metaGrid: {
     flexDirection: 'row',
